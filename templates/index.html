@@ -121,6 +121,23 @@ function addMessage(text, type) {
 
     document.getElementById("messages").appendChild(div);
     document.getElementById("messages").scrollTop = document.getElementById("messages").scrollHeight;
+
+    return div;
+}
+
+// Typing effect
+function typeText(element, text, speed = 20) {
+    let i = 0;
+    element.innerText = "";
+
+    function typing() {
+        if (i < text.length) {
+            element.innerText += text.charAt(i);
+            i++;
+            setTimeout(typing, speed);
+        }
+    }
+    typing();
 }
 
 async function send() {
@@ -131,6 +148,9 @@ async function send() {
 
     addMessage(message, "user");
 
+    // Create placeholder "typing..."
+    let botDiv = addMessage("Typing...", "bot");
+
     let res = await fetch("/chat", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
@@ -138,15 +158,15 @@ async function send() {
     });
 
     let data = await res.json();
-    addMessage(data.reply, "bot");
+
+    // Replace with typing animation
+    typeText(botDiv, data.reply);
 
     input.value = "";
 }
 
 function handleKey(e) {
-    if (e.key === "Enter") {
-        send();
-    }
+    if (e.key === "Enter") send();
 }
 
 function newChat() {

@@ -1,34 +1,37 @@
-from flask import Flask, request, jsonify, render_template, session
-from flask_session import Session
+from flask import Flask, request, jsonify, render_template
+import sqlite3
 
 app = Flask(__name__)
 
-# Secret key for sessions
-app.config["SECRET_KEY"] = "secret123"
-app.config["SESSION_TYPE"] = "filesystem"
-Session(app)
+# Initialize DB
+def init_db():
+    conn = sqlite3.connect("chat.db")
+    c = conn.cursor()
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT,
+            message TEXT,
+            reply TEXT
+        )
+    """)
+    conn.commit()
+    conn.close()
 
-def chatbot(user_input, history):
+init_db()
+
+# Chatbot logic
+def chatbot(user_input):
     user_input = user_input.lower()
 
-    # Example: use memory
-    if "my name is" in user_input:
-        name = user_input.split("my name is")[-1].strip()
-        session["name"] = name
-        return f"Nice to meet you, {name}!"
-
-    if "what is my name" in user_input:
-        return f"Your name is {session.get('name', 'unknown')}"
-
-    # Basic responses
     if "hello" in user_input:
-        return "Hi again! 👋"
+        return "Hi there! 👋"
     elif "how are you" in user_input:
-        return "Still doing great 😄"
+        return "I'm doing great!"
     elif "bye" in user_input:
         return "Goodbye!"
     else:
-        return "I remember what you said earlier 😉"
+        return "That's interesting 😄"
 
 @app.route("/")
 def home():
@@ -39,20 +42,29 @@ def chat():
     data = request.get_json()
     user_message = data.get("message")
 
-    # Initialize history
-    if "history" not in session:
-        session["history"] = []
+    reply = chatbot(user_message)
 
-    session["history"].append({"user": user_message})
+    # Save to DB
+    conn = sqlite3.connect("chat.db")
+    c = conn.cursor()
+    c.execute(
+        "INSERT INTO messages (user, message, reply) VALUES (?, ?, ?)",
+        ("user1", user_message, reply)
+    )
+    conn.commit()
+    conn.close()
 
-    reply = chatbot(user_message, session["history"])
+    return jsonify({"reply": reply})
 
-    session["history"][-1]["bot"] = reply
+@app.route("/history", methods=["GET"])
+def history():
+    conn = sqlite3.connect("chat.db")
+    c = conn.cursor()
+    c.execute("SELECT message, reply FROM messages")
+    rows = c.fetchall()
+    conn.close()
 
-    return jsonify({
-        "reply": reply,
-        "history": session["history"]
-    })
+    return jsonify(rows)
 
 if __name__ == "__main__":
     app.run(debug=True)
