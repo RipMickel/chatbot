@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chatbot</title>
+    <style>
+        body { font-family: Arial; background: #f4f4f4; }
+        #chatbox {
+            width: 400px;
+            margin: 50px auto;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .msg { margin: 5px 0; }
+        .user { text-align: right; color: blue; }
+        .bot { text-align: left; color: green; }
+    </style>
+</head>
+<body>
+
+<div id="chatbox">
+    <div id="messages"></div>
+    <input id="input" type="text" placeholder="Type a message..." />
+    <button onclick="send()">Send</button>
+</div>
+
+<script>
+async function send() {
+    let input = document.getElementById("input");
+    let message = input.value;
+
+    if (!message) return;
+
+    addMessage("You: " + message, "user");
+
+    let res = await fetch("/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message: message})
+    });
+
+    let data = await res.json();
+    addMessage("Bot: " + data.reply, "bot");
+
+    input.value = "";
+}
+
+function addMessage(text, className) {
+    let div = document.createElement("div");
+    div.className = "msg " + className;
+    div.innerText = text;
+    document.getElementById("messages").appendChild(div);
+}
+</script>
+
+</body>
+</html>
