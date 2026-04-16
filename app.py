@@ -1,34 +1,58 @@
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, session
+from flask_session import Session
 
 app = Flask(__name__)
 
-# Simple chatbot logic
-def chatbot(user_input):
+# Secret key for sessions
+app.config["SECRET_KEY"] = "secret123"
+app.config["SESSION_TYPE"] = "filesystem"
+Session(app)
+
+def chatbot(user_input, history):
     user_input = user_input.lower()
 
-    if "hello" in user_input:
-        return "Hi there! 👋"
-    elif "how are you" in user_input:
-        return "I'm just code, but I'm doing great!"
-    elif "your name" in user_input:
-        return "I'm your local chatbot 🤖"
-    elif "bye" in user_input:
-        return "Goodbye! Have a nice day!"
-    else:
-        return "Sorry, I don't understand that yet."
+    # Example: use memory
+    if "my name is" in user_input:
+        name = user_input.split("my name is")[-1].strip()
+        session["name"] = name
+        return f"Nice to meet you, {name}!"
 
-# Serve frontend
+    if "what is my name" in user_input:
+        return f"Your name is {session.get('name', 'unknown')}"
+
+    # Basic responses
+    if "hello" in user_input:
+        return "Hi again! 👋"
+    elif "how are you" in user_input:
+        return "Still doing great 😄"
+    elif "bye" in user_input:
+        return "Goodbye!"
+    else:
+        return "I remember what you said earlier 😉"
+
 @app.route("/")
 def home():
     return render_template("index.html")
 
-# API endpoint
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.get_json()
     user_message = data.get("message")
-    reply = chatbot(user_message)
-    return jsonify({"reply": reply})
+
+    # Initialize history
+    if "history" not in session:
+        session["history"] = []
+
+    session["history"].append({"user": user_message})
+
+    reply = chatbot(user_message, session["history"])
+
+    session["history"][-1]["bot"] = reply
+
+    return jsonify({
+        "reply": reply,
+        "history": session["history"]
+    })
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(debug=True)
